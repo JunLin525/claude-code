@@ -1,6 +1,7 @@
 from typing import Dict, Any, Optional, Protocol
 from abc import ABC, abstractmethod
 from vector_store import VectorStore, SearchResults
+from ai_generator import ToolExecutionError, ToolNotFoundError, ToolParameterError, VectorStoreError
 
 
 class Tool(ABC):
@@ -22,7 +23,7 @@ class CourseSearchTool(Tool):
     
     def __init__(self, vector_store: VectorStore):
         self.store = vector_store
-        self.last_sources = []  # Track sources from last search
+        self.last_sources = []  # Track sources from last search (list of dicts)
     
     def get_tool_definition(self) -> Dict[str, Any]:
         """Return Anthropic tool definition for this tool"""
@@ -88,7 +89,7 @@ class CourseSearchTool(Tool):
     def _format_results(self, results: SearchResults) -> str:
         """Format search results with course and lesson context"""
         formatted = []
-        sources = []  # Track sources for the UI
+        sources = []  # Track sources for the UI with links
         
         for doc, meta in zip(results.documents, results.metadata):
             course_title = meta.get('course_title', 'unknown')
@@ -100,10 +101,21 @@ class CourseSearchTool(Tool):
                 header += f" - Lesson {lesson_num}"
             header += "]"
             
-            # Track source for the UI
-            source = course_title
+            # Build source with link information
+            source_text = course_title
             if lesson_num is not None:
-                source += f" - Lesson {lesson_num}"
+                source_text += f" - Lesson {lesson_num}"
+            
+            # Get lesson link if available
+            lesson_link = None
+            if lesson_num is not None:
+                lesson_link = self.store.get_lesson_link(course_title, lesson_num)
+            
+            # Create source object with text and optional link
+            source = {
+                "text": source_text,
+                "url": lesson_link
+            }
             sources.append(source)
             
             formatted.append(f"{header}\n{doc}")
@@ -112,6 +124,115 @@ class CourseSearchTool(Tool):
         self.last_sources = sources
         
         return "\n\n".join(formatted)
+
+
+class CourseOutlineTool(Tool):
+    """Tool for getting course outlines including titles, links, and lesson information"""
+    
+    def __init__(self, vector_store: VectorStore):
+        self.store = vector_store
+        self.last_sources = []  # Track sources from last search (list of dicts)
+    
+    def get_tool_definition(self) -> Dict[str, Any]:
+        """Return Anthropic tool definition for this tool"""
+        return {
+            "name": "get_course_outline", 
+            "description": "Get course outline including title, course link, and complete lesson list with lesson numbers and titles",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "course_name": {
+                        "type": "string",
+                        "description": "Course title or partial course name to get outline for (e.g. 'MCP', 'Introduction')"
+                    }
+                },
+                "required": ["course_name"]
+            }
+        }
+    
+    def execute(self, course_name: str) -> str:
+        """
+        Execute the outline tool to get course structure information.
+        
+        Args:
+            course_name: Course name/title to get outline for
+            
+        Returns:
+            Formatted course outline or error message
+        """
+        # Step 1: Resolve course name using semantic search
+        resolved_course_title = self.store._resolve_course_name(course_name)
+        if not resolved_course_title:
+            return f"No course found matching '{course_name}'"
+        
+        # Step 2: Get course metadata from the catalog
+        try:
+            results = self.store.course_catalog.get(ids=[resolved_course_title])
+            if not results or not results['metadatas'] or not results['metadatas'][0]:
+                return f"No outline data found for course '{resolved_course_title}'"
+            
+            metadata = results['metadatas'][0]
+            
+            # Extract course information
+            course_title = metadata.get('title', resolved_course_title)
+            course_link = metadata.get('course_link', '')
+            instructor = metadata.get('instructor', '')
+            lessons_json = metadata.get('lessons_json', '[]')
+            
+            # Parse lessons data
+            import json
+            try:
+                lessons = json.loads(lessons_json)
+            except json.JSONDecodeError:
+                lessons = []
+            
+            # Format the outline response
+            outline = self._format_outline(course_title, course_link, instructor, lessons)
+            
+            # Track source for UI
+            source = {
+                "text": f"{course_title} - Course Outline",
+                "url": course_link if course_link else None
+            }
+            self.last_sources = [source]
+            
+            return outline
+            
+        except Exception as e:
+            return f"Error retrieving course outline: {str(e)}"
+    
+    def _format_outline(self, title: str, course_link: str, instructor: str, lessons: list) -> str:
+        """Format course outline information"""
+        outline_parts = []
+        
+        # Course header
+        outline_parts.append(f"**Course: {title}**")
+        
+        # Course link
+        if course_link:
+            outline_parts.append(f"**Course Link:** {course_link}")
+        
+        # Instructor
+        if instructor:
+            outline_parts.append(f"**Instructor:** {instructor}")
+        
+        # Lessons section
+        if lessons:
+            outline_parts.append("\n**Lessons:**")
+            for lesson in sorted(lessons, key=lambda x: x.get('lesson_number', 0)):
+                lesson_num = lesson.get('lesson_number', '?')
+                lesson_title = lesson.get('lesson_title', 'Untitled')
+                lesson_link = lesson.get('lesson_link', '')
+                
+                lesson_line = f"{lesson_num}. {lesson_title}"
+                if lesson_link:
+                    lesson_line += f" - {lesson_link}"
+                outline_parts.append(lesson_line)
+        else:
+            outline_parts.append("\n**Lessons:** No lesson information available")
+        
+        return "\n".join(outline_parts)
+
 
 class ToolManager:
     """Manages available tools for the AI"""
@@ -135,9 +256,18 @@ class ToolManager:
     def execute_tool(self, tool_name: str, **kwargs) -> str:
         """Execute a tool by name with given parameters"""
         if tool_name not in self.tools:
-            return f"Tool '{tool_name}' not found"
+            raise ToolNotFoundError(f"Tool '{tool_name}' not found")
         
-        return self.tools[tool_name].execute(**kwargs)
+        try:
+            return self.tools[tool_name].execute(**kwargs)
+        except Exception as e:
+            # Convert generic exceptions to appropriate tool execution errors
+            if "vector store" in str(e).lower() or "chroma" in str(e).lower():
+                raise VectorStoreError(f"Vector store error in {tool_name}: {str(e)}")
+            elif "parameter" in str(e).lower() or "argument" in str(e).lower():
+                raise ToolParameterError(f"Parameter error in {tool_name}: {str(e)}")
+            else:
+                raise ToolExecutionError(f"Error executing {tool_name}: {str(e)}")
     
     def get_last_sources(self) -> list:
         """Get sources from the last search operation"""

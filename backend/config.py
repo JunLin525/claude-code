@@ -3,7 +3,10 @@ from dataclasses import dataclass
 from dotenv import load_dotenv
 
 # Load environment variables from .env file
+# Check parent directory for .env file if not found in current directory
 load_dotenv()
+if not os.getenv("ANTHROPIC_API_KEY"):
+    load_dotenv("../.env")
 
 @dataclass
 class Config:

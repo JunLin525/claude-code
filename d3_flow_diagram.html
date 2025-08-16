@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RAG System Flow - D3.js</title>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            margin: 0;
+            padding: 20px;
+            min-height: 100vh;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+        }
+        
+        h1 {
+            text-align: center;
+            color: #2c3e50;
+            margin-bottom: 20px;
+            font-size: 2.5em;
+        }
+        
+        #diagram {
+            width: 100%;
+            height: 800px;
+            border: 1px solid #ddd;
+            border-radius: 10px;
+            background: #fafafa;
+        }
+        
+        .node {
+            cursor: pointer;
+            filter: drop-shadow(0 4px 8px rgba(0,0,0,0.2));
+        }
+        
+        .node:hover {
+            filter: drop-shadow(0 6px 12px rgba(0,0,0,0.3));
+        }
+        
+        .node-rect {
+            rx: 10;
+            ry: 10;
+            stroke: white;
+            stroke-width: 3;
+        }
+        
+        .node-text {
+            font-size: 14px;
+            font-weight: 600;
+            fill: white;
+            text-anchor: middle;
+            dominant-baseline: middle;
+        }
+        
+        .node-subtitle {
+            font-size: 11px;
+            fill: rgba(255,255,255,0.9);
+            text-anchor: middle;
+            dominant-baseline: middle;
+        }
+        
+        .link {
+            fill: none;
+            stroke: #7f8c8d;
+            stroke-width: 3;
+            marker-end: url(#arrowhead);
+        }
+        
+        .data-flow {
+            fill: none;
+            stroke: #3498db;
+            stroke-width: 2;
+            stroke-dasharray: 5,5;
+            opacity: 0.7;
+        }
+        
+        .step-number {
+            fill: #e74c3c;
+            stroke: white;
+            stroke-width: 2;
+        }
+        
+        .step-text {
+            fill: white;
+            font-size: 12px;
+            font-weight: bold;
+            text-anchor: middle;
+            dominant-baseline: middle;
+        }
+        
+        .tooltip {
+            position: absolute;
+            padding: 10px;
+            background: rgba(0,0,0,0.8);
+            color: white;
+            border-radius: 5px;
+            font-size: 12px;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.3s;
+            max-width: 300px;
+            line-height: 1.4;
+        }
+        
+        .legend {
+            margin-top: 20px;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 10px;
+            border-left: 4px solid #3498db;
+        }
+        
+        .legend h4 {
+            margin-top: 0;
+            color: #2c3e50;
+        }
+        
+        .legend-item {
+            display: inline-block;
+            margin: 5px 15px 5px 0;
+            font-size: 12px;
+        }
+        
+        .legend-color {
+            display: inline-block;
+            width: 15px;
+            height: 15px;
+            border-radius: 3px;
+            margin-right: 5px;
+            vertical-align: middle;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🚀 RAG System Query Processing Flow</h1>
+        <div id="diagram"></div>
+        <div class="tooltip" id="tooltip"></div>
+        
+        <div class="legend">
+            <h4>📋 Component Types</h4>
+            <div class="legend-item">
+                <span class="legend-color" style="background: #e74c3c;"></span>
+                Frontend Layer
+            </div>
+            <div class="legend-item">
+                <span class="legend-color" style="background: #f39c12;"></span>
+                API Layer
+            </div>
+            <div class="legend-item">
+                <span class="legend-color" style="background: #9b59b6;"></span>
+                RAG System
+            </div>
+            <div class="legend-item">
+                <span class="legend-color" style="background: #1abc9c;"></span>
+                AI Processing
+            </div>
+            <div class="legend-item">
+                <span class="legend-color" style="background: #34495e;"></span>
+                Tools & Vector Store
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Data for the flow diagram
+        const nodes = [
+            {
+                id: 1,
+                label: "Frontend Input",
+                subtitle: "script.js",
+                description: "User enters query in chat interface. sendMessage() function captures input, disables UI, shows loading animation, and sends HTTP POST to /api/query",
+                color: "#e74c3c",
+                x: 300,
+                y: 50,
+                width: 140,
+                height: 60
+            },
+            {
+                id: 2,
+                label: "FastAPI Route",
+                subtitle: "app.py",
+                description: "/api/query endpoint receives QueryRequest. Creates new session if needed via session_manager.create_session(). Calls rag_system.query()",
+                color: "#f39c12",
+                x: 300,
+                y: 150,
+                width: 140,
+                height: 60
+            },
+            {
+                id: 3,
+                label: "RAG System",
+                subtitle: "rag_system.py",
+                description: "Orchestrates the query processing. Formats prompt, retrieves conversation history from session_manager, calls AI generator with available tools",
+                color: "#9b59b6",
+                x: 300,
+                y: 250,
+                width: 140,
+                height: 60
+            },
+            {
+                id: 4,
+                label: "Claude AI",
+                subtitle: "ai_generator.py",
+                description: "Analyzes query with system prompt and conversation context. Decides whether to use search tools based on query type. Manages tool execution workflow",
+                color: "#1abc9c",
+                x: 300,
+                y: 350,
+                width: 140,
+                height: 60
+            },
+            {
+                id: 5,
+                label: "Search Tool",
+                subtitle: "search_tools.py",
+                description: "CourseSearchTool executes semantic search. Handles course name resolution and lesson filtering. Formats results with context headers",
+                color: "#34495e",
+                x: 150,
+                y: 450,
+                width: 130,
+                height: 60
+            },
+            {
+                id: 6,
+                label: "Vector Store",
+                subtitle: "vector_store.py",
+                description: "ChromaDB operations: course_catalog for metadata, course_content for chunks. Semantic search with filters for course/lesson constraints",
+                color: "#34495e",
+                x: 450,
+                y: 450,
+                width: 130,
+                height: 60
+            },
+            {
+                id: 7,
+                label: "AI Synthesis",
+                subtitle: "ai_generator.py",
+                description: "Claude receives search results and synthesizes them into natural language response. Combines retrieved context with AI knowledge",
+                color: "#1abc9c",
+                x: 300,
+                y: 550,
+                width: 140,
+                height: 60
+            },
+            {
+                id: 8,
+                label: "Response Assembly",
+                subtitle: "rag_system.py",
+                description: "Gets AI response and sources from tool_manager. Updates conversation history via session_manager.add_exchange(). Returns (response, sources) tuple",
+                color: "#9b59b6",
+                x: 300,
+                y: 650,
+                width: 140,
+                height: 60
+            },
+            {
+                id: 9,
+                label: "JSON Response",
+                subtitle: "app.py",
+                description: "Wraps response in QueryResponse model with answer, sources, and session_id. Returns JSON to frontend",
+                color: "#f39c12",
+                x: 300,
+                y: 750,
+                width: 140,
+                height: 60
+            }
+        ];
+
+        const links = [
+            { source: 1, target: 2 },
+            { source: 2, target: 3 },
+            { source: 3, target: 4 },
+            { source: 4, target: 5 },
+            { source: 4, target: 6 },
+            { source: 5, target: 7 },
+            { source: 6, target: 7 },
+            { source: 7, target: 8 },
+            { source: 8, target: 9 }
+        ];
+
+        // Data flow annotations
+        const dataFlows = [
+            { x1: 370, y1: 110, x2: 370, y2: 140, label: 'HTTP POST' },
+            { x1: 370, y1: 210, x2: 370, y2: 240, label: 'Query + Session' },
+            { x1: 370, y1: 310, x2: 370, y2: 340, label: 'Prompt + Tools' },
+            { x1: 320, y1: 410, x2: 215, y2: 440, label: 'Search Request' },
+            { x1: 380, y1: 410, x2: 515, y2: 440, label: 'Vector Search' },
+            { x1: 280, y1: 510, x2: 330, y2: 540, label: 'Search Results' },
+            { x1: 370, y1: 610, x2: 370, y2: 640, label: 'Response + Sources' },
+            { x1: 370, y1: 710, x2: 370, y2: 740, label: 'QueryResponse JSON' }
+        ];
+
+        // Create SVG
+        const svg = d3.select("#diagram")
+            .append("svg")
+            .attr("width", "100%")
+            .attr("height", "100%")
+            .attr("viewBox", "0 0 600 820");
+
+        // Define arrow marker
+        svg.append("defs")
+            .append("marker")
+            .attr("id", "arrowhead")
+            .attr("viewBox", "0 -5 10 10")
+            .attr("refX", 8)
+            .attr("refY", 0)
+            .attr("markerWidth", 6)
+            .attr("markerHeight", 6)
+            .attr("orient", "auto")
+            .append("path")
+            .attr("d", "M0,-5L10,0L0,5")
+            .attr("fill", "#7f8c8d");
+
+        // Create tooltip
+        const tooltip = d3.select("#tooltip");
+
+        // Draw data flow lines (dashed)
+        svg.selectAll(".data-flow")
+            .data(dataFlows)
+            .enter()
+            .append("line")
+            .attr("class", "data-flow")
+            .attr("x1", d => d.x1)
+            .attr("y1", d => d.y1)
+            .attr("x2", d => d.x2)
+            .attr("y2", d => d.y2);
+
+        // Add data flow labels
+        svg.selectAll(".flow-label")
+            .data(dataFlows)
+            .enter()
+            .append("text")
+            .attr("class", "flow-label")
+            .attr("x", d => (d.x1 + d.x2) / 2)
+            .attr("y", d => (d.y1 + d.y2) / 2 - 5)
+            .attr("text-anchor", "middle")
+            .attr("font-size", "10px")
+            .attr("fill", "#3498db")
+            .attr("font-weight", "bold")
+            .text(d => d.label);
+
+        // Draw links between nodes
+        svg.selectAll(".link")
+            .data(links)
+            .enter()
+            .append("line")
+            .attr("class", "link")
+            .attr("x1", d => {
+                const source = nodes.find(n => n.id === d.source);
+                return source.x + source.width / 2;
+            })
+            .attr("y1", d => {
+                const source = nodes.find(n => n.id === d.source);
+                return source.y + source.height;
+            })
+            .attr("x2", d => {
+                const target = nodes.find(n => n.id === d.target);
+                return target.x + target.width / 2;
+            })
+            .attr("y2", d => {
+                const target = nodes.find(n => n.id === d.target);
+                return target.y;
+            });
+
+        // Create node groups
+        const nodeGroups = svg.selectAll(".node")
+            .data(nodes)
+            .enter()
+            .append("g")
+            .attr("class", "node")
+            .attr("transform", d => `translate(${d.x}, ${d.y})`);
+
+        // Add rectangles to nodes
+        nodeGroups.append("rect")
+            .attr("class", "node-rect")
+            .attr("width", d => d.width)
+            .attr("height", d => d.height)
+            .attr("fill", d => d.color);
+
+        // Add step numbers
+        nodeGroups.append("circle")
+            .attr("class", "step-number")
+            .attr("cx", -10)
+            .attr("cy", -10)
+            .attr("r", 12);
+
+        nodeGroups.append("text")
+            .attr("class", "step-text")
+            .attr("x", -10)
+            .attr("y", -10)
+            .text((d, i) => i + 1);
+
+        // Add main labels to nodes
+        nodeGroups.append("text")
+            .attr("class", "node-text")
+            .attr("x", d => d.width / 2)
+            .attr("y", d => d.height / 2 - 6)
+            .text(d => d.label);
+
+        // Add subtitles to nodes
+        nodeGroups.append("text")
+            .attr("class", "node-subtitle")
+            .attr("x", d => d.width / 2)
+            .attr("y", d => d.height / 2 + 10)
+            .text(d => d.subtitle);
+
+        // Add hover interactions
+        nodeGroups
+            .on("mouseover", function(event, d) {
+                tooltip.style("opacity", 1)
+                    .html(`<strong>${d.label}</strong><br/>${d.description}`)
+                    .style("left", (event.pageX + 10) + "px")
+                    .style("top", (event.pageY - 10) + "px");
+                
+                d3.select(this).select("rect")
+                    .transition()
+                    .duration(200)
+                    .attr("transform", "scale(1.05)");
+            })
+            .on("mousemove", function(event) {
+                tooltip.style("left", (event.pageX + 10) + "px")
+                    .style("top", (event.pageY - 10) + "px");
+            })
+            .on("mouseout", function() {
+                tooltip.style("opacity", 0);
+                
+                d3.select(this).select("rect")
+                    .transition()
+                    .duration(200)
+                    .attr("transform", "scale(1)");
+            });
+
+        // Add animation on load
+        nodeGroups
+            .style("opacity", 0)
+            .transition()
+            .duration(1000)
+            .delay((d, i) => i * 200)
+            .style("opacity", 1)
+            .attr("transform", d => `translate(${d.x}, ${d.y}) scale(1)`)
+            .style("transform-origin", "center");
+
+        // Add title and description
+        svg.append("text")
+            .attr("x", 300)
+            .attr("y", 25)
+            .attr("text-anchor", "middle")
+            .attr("font-size", "16px")
+            .attr("font-weight", "bold")
+            .attr("fill", "#2c3e50")
+            .text("Query Processing Flow: Frontend → Backend → AI → Response");
+    </script>
+</body>
+</html>

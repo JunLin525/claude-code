@@ -1,0 +1,27 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(uv run:*)",
+      "Bash(pkill:*)",
+      "Bash(./run.sh)",
+      "mcp__playwright__browser_navigate",
+      "mcp__playwright__browser_install",
+      "Bash(npx playwright:*)",
+      "Bash(mkdir:*)",
+      "Bash(curl:*)",
+      "Bash(git worktree:*)",
+      "Bash(git merge:*)",
+      "Bash(git add:*)",
+      "Bash(git branch:*)",
+      "Bash(rm:*)",
+      "Bash(git remote add:*)",
+      "Bash(git push:*)",
+      "Bash(git commit:*)",
+      "Bash(git filter-repo:*)",
+      "Bash(git reset:*)",
+      "Bash(git cherry-pick:*)",
+      "Bash(git checkout:*)"
+    ],
+    "deny": []
+  }
+}

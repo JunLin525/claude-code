@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RAG System Query Flow</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            margin: 0;
+            padding: 20px;
+            min-height: 100vh;
+        }
+        
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+        }
+        
+        h1 {
+            text-align: center;
+            color: #2c3e50;
+            margin-bottom: 40px;
+            font-size: 2.5em;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.1);
+        }
+        
+        .flow-diagram {
+            display: flex;
+            flex-direction: column;
+            gap: 30px;
+            position: relative;
+        }
+        
+        .layer {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+            min-height: 120px;
+        }
+        
+        .component {
+            background: linear-gradient(135deg, #3498db, #2980b9);
+            color: white;
+            padding: 20px 30px;
+            border-radius: 15px;
+            box-shadow: 0 8px 25px rgba(52, 152, 219, 0.3);
+            text-align: center;
+            position: relative;
+            min-width: 250px;
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+        
+        .component:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 12px 35px rgba(52, 152, 219, 0.4);
+        }
+        
+        .component h3 {
+            margin: 0 0 10px 0;
+            font-size: 1.4em;
+            font-weight: 600;
+        }
+        
+        .component p {
+            margin: 0;
+            font-size: 0.95em;
+            opacity: 0.9;
+            line-height: 1.4;
+        }
+        
+        /* Different colors for different layers */
+        .frontend { background: linear-gradient(135deg, #e74c3c, #c0392b); }
+        .api { background: linear-gradient(135deg, #f39c12, #e67e22); }
+        .rag { background: linear-gradient(135deg, #9b59b6, #8e44ad); }
+        .ai { background: linear-gradient(135deg, #1abc9c, #16a085); }
+        .tools { background: linear-gradient(135deg, #34495e, #2c3e50); }
+        .vector { background: linear-gradient(135deg, #27ae60, #229954); }
+        
+        .frontend:hover { box-shadow: 0 12px 35px rgba(231, 76, 60, 0.4); }
+        .api:hover { box-shadow: 0 12px 35px rgba(243, 156, 18, 0.4); }
+        .rag:hover { box-shadow: 0 12px 35px rgba(155, 89, 182, 0.4); }
+        .ai:hover { box-shadow: 0 12px 35px rgba(26, 188, 156, 0.4); }
+        .tools:hover { box-shadow: 0 12px 35px rgba(52, 73, 94, 0.4); }
+        .vector:hover { box-shadow: 0 12px 35px rgba(39, 174, 96, 0.4); }
+        
+        .arrow {
+            position: absolute;
+            left: 50%;
+            bottom: -30px;
+            transform: translateX(-50%);
+            width: 0;
+            height: 0;
+            border-left: 15px solid transparent;
+            border-right: 15px solid transparent;
+            border-top: 20px solid #7f8c8d;
+            z-index: 10;
+        }
+        
+        .layer:last-child .arrow {
+            display: none;
+        }
+        
+        .multi-component {
+            display: flex;
+            gap: 30px;
+            flex-wrap: wrap;
+            justify-content: center;
+            align-items: stretch;
+        }
+        
+        .multi-component .component {
+            flex: 1;
+            min-width: 200px;
+            max-width: 300px;
+        }
+        
+        .data-flow {
+            background: #ecf0f1;
+            border: 2px dashed #bdc3c7;
+            color: #2c3e50;
+            font-style: italic;
+            padding: 15px 25px;
+            border-radius: 10px;
+            margin: 20px 0;
+            text-align: center;
+            font-size: 0.9em;
+        }
+        
+        .step-number {
+            position: absolute;
+            top: -10px;
+            left: -10px;
+            background: #e74c3c;
+            color: white;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 0.9em;
+        }
+        
+        .details {
+            background: #f8f9fa;
+            border-left: 4px solid #3498db;
+            padding: 15px;
+            margin: 30px 0;
+            border-radius: 5px;
+        }
+        
+        .details h4 {
+            color: #2c3e50;
+            margin-top: 0;
+        }
+        
+        .tech-stack {
+            background: linear-gradient(135deg, #74b9ff, #0984e3);
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            margin: 30px 0;
+        }
+        
+        .tech-stack h4 {
+            margin-top: 0;
+            text-align: center;
+        }
+        
+        .tech-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            justify-content: center;
+        }
+        
+        .tech-item {
+            background: rgba(255,255,255,0.2);
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 0.9em;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🚀 RAG System Query Processing Flow</h1>
+        
+        <div class="flow-diagram">
+            <!-- Step 1: Frontend -->
+            <div class="layer">
+                <div class="component frontend">
+                    <div class="step-number">1</div>
+                    <h3>Frontend (script.js)</h3>
+                    <p>User enters query → sendMessage() → POST /api/query</p>
+                </div>
+                <div class="arrow"></div>
+            </div>
+            
+            <div class="data-flow">
+                📤 HTTP Request: {"query": "user question", "session_id": "optional"}
+            </div>
+            
+            <!-- Step 2: FastAPI -->
+            <div class="layer">
+                <div class="component api">
+                    <div class="step-number">2</div>
+                    <h3>FastAPI Route (app.py)</h3>
+                    <p>/api/query endpoint → Create session → Call RAG system</p>
+                </div>
+                <div class="arrow"></div>
+            </div>
+            
+            <!-- Step 3: RAG System -->
+            <div class="layer">
+                <div class="component rag">
+                    <div class="step-number">3</div>
+                    <h3>RAG System (rag_system.py)</h3>
+                    <p>Format prompt → Get history → Call AI generator with tools</p>
+                </div>
+                <div class="arrow"></div>
+            </div>
+            
+            <!-- Step 4: AI Processing -->
+            <div class="layer">
+                <div class="component ai">
+                    <div class="step-number">4</div>
+                    <h3>Claude AI (ai_generator.py)</h3>
+                    <p>Analyze query → Decide if search needed → Use tools if required</p>
+                </div>
+                <div class="arrow"></div>
+            </div>
+            
+            <!-- Step 5: Tool Execution (if needed) -->
+            <div class="layer">
+                <div class="multi-component">
+                    <div class="component tools">
+                        <div class="step-number">5a</div>
+                        <h3>Search Tool</h3>
+                        <p>CourseSearchTool → Execute semantic search</p>
+                    </div>
+                    <div class="component vector">
+                        <div class="step-number">5b</div>
+                        <h3>Vector Store</h3>
+                        <p>ChromaDB → Course resolution → Content search</p>
+                    </div>
+                </div>
+                <div class="arrow"></div>
+            </div>
+            
+            <div class="data-flow">
+                🔍 Search Results: Formatted content with course/lesson context
+            </div>
+            
+            <!-- Step 6: Response Assembly -->
+            <div class="layer">
+                <div class="component ai">
+                    <div class="step-number">6</div>
+                    <h3>Final AI Response</h3>
+                    <p>Synthesize search results → Generate natural language answer</p>
+                </div>
+                <div class="arrow"></div>
+            </div>
+            
+            <!-- Step 7: Session Update -->
+            <div class="layer">
+                <div class="component rag">
+                    <div class="step-number">7</div>
+                    <h3>Response Assembly</h3>
+                    <p>Get sources → Update session → Return (response, sources)</p>
+                </div>
+                <div class="arrow"></div>
+            </div>
+            
+            <!-- Step 8: API Response -->
+            <div class="layer">
+                <div class="component api">
+                    <div class="step-number">8</div>
+                    <h3>API Response</h3>
+                    <p>Wrap in QueryResponse → Return JSON</p>
+                </div>
+                <div class="arrow"></div>
+            </div>
+            
+            <div class="data-flow">
+                📥 HTTP Response: {"answer": "AI response", "sources": [...], "session_id": "123"}
+            </div>
+            
+            <!-- Step 9: Frontend Display -->
+            <div class="layer">
+                <div class="component frontend">
+                    <div class="step-number">9</div>
+                    <h3>Frontend Display</h3>
+                    <p>Remove loading → Render markdown → Show sources → Re-enable input</p>
+                </div>
+            </div>
+        </div>
+        
+        <div class="details">
+            <h4>🔧 Key Technical Components</h4>
+            <p><strong>Vector Storage:</strong> Two ChromaDB collections - course_catalog (metadata) + course_content (chunks)</p>
+            <p><strong>Smart Search:</strong> Semantic course name resolution + flexible filtering</p>
+            <p><strong>Tool System:</strong> Pluggable architecture with source tracking</p>
+            <p><strong>Session Management:</strong> Conversation history with configurable limits</p>
+        </div>
+        
+        <div class="tech-stack">
+            <h4>🛠️ Technology Stack</h4>
+            <div class="tech-list">
+                <div class="tech-item">FastAPI</div>
+                <div class="tech-item">ChromaDB</div>
+                <div class="tech-item">Anthropic Claude</div>
+                <div class="tech-item">Sentence Transformers</div>
+                <div class="tech-item">JavaScript</div>
+                <div class="tech-item">HTML/CSS</div>
+                <div class="tech-item">Python</div>
+            </div>
+        </div>
+    </div>
+</body>
+</html>
